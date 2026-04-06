@@ -1,0 +1,1031 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Egg Wars</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #1a1a2e;
+    --surface: #16213e;
+    --surface2: #0f3460;
+    --accent: #e94560;
+    --accent-glow: rgba(233, 69, 96, 0.4);
+    --gold: #ffd700;
+    --gold-glow: rgba(255, 215, 0, 0.4);
+    --text: #eee;
+    --text-dim: #8892b0;
+    --win: #00c853;
+    --lose: #555;
+    --egg-yellow: #fff3b0;
+    --radius: 10px;
+  }
+
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: auto;
+  }
+
+  /* ── SETUP SCREEN ── */
+  .setup {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 2rem;
+    animation: fadeIn .4s ease;
+  }
+
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+  .logo { font-size: 3.2rem; margin-bottom: .25rem; }
+  .setup h1 { font-size: 2.4rem; font-weight: 800; letter-spacing: 2px; margin-bottom: .3rem; }
+  .setup .subtitle { color: var(--text-dim); margin-bottom: 2rem; font-size: 1rem; }
+
+  .add-row {
+    display: flex;
+    gap: .5rem;
+    margin-bottom: 1.2rem;
+    width: 100%;
+    max-width: 380px;
+  }
+
+  .add-row input {
+    flex: 1;
+    padding: .7rem 1rem;
+    border: 2px solid var(--surface2);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--text);
+    font-size: 1rem;
+    outline: none;
+    transition: border-color .2s;
+  }
+  .add-row input:focus { border-color: var(--accent); }
+  .add-row input::placeholder { color: var(--text-dim); }
+
+  .btn {
+    padding: .7rem 1.3rem;
+    border: none;
+    border-radius: var(--radius);
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform .15s, box-shadow .2s, opacity .2s;
+  }
+  .btn:active { transform: scale(.96); }
+
+  .btn-add {
+    background: var(--surface2);
+    color: var(--text);
+  }
+  .btn-add:hover { background: #1a4a80; }
+
+  .btn-start {
+    background: var(--accent);
+    color: #fff;
+    font-size: 1.15rem;
+    padding: .85rem 2.5rem;
+    margin-top: 1.4rem;
+    box-shadow: 0 0 20px var(--accent-glow);
+  }
+  .btn-start:hover { box-shadow: 0 0 30px var(--accent-glow); }
+  .btn-start:disabled { opacity: .35; cursor: not-allowed; box-shadow: none; }
+
+  .egg-list {
+    list-style: none;
+    width: 100%;
+    max-width: 380px;
+    max-height: 340px;
+    overflow-y: auto;
+  }
+  .egg-list li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: .6rem 1rem;
+    margin-bottom: .4rem;
+    background: var(--surface);
+    border-radius: var(--radius);
+    animation: slideIn .25s ease;
+  }
+  @keyframes slideIn { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: none; } }
+
+  .egg-list li .egg-icon { margin-right: .6rem; font-size: 1.2rem; }
+  .egg-list li .egg-name { flex: 1; font-weight: 500; }
+  .egg-list li .remove-btn {
+    background: none;
+    border: none;
+    color: var(--text-dim);
+    font-size: 1.2rem;
+    cursor: pointer;
+    padding: 0 .3rem;
+    transition: color .2s;
+  }
+  .egg-list li .remove-btn:hover { color: var(--accent); }
+
+  .egg-count { color: var(--text-dim); font-size: .85rem; margin-top: .5rem; }
+
+  /* ── BRACKET SCREEN ── */
+  .bracket-screen {
+    display: none;
+    flex-direction: column;
+    min-height: 100vh;
+    animation: fadeIn .4s ease;
+  }
+
+  .bracket-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1rem 2rem;
+    background: var(--surface);
+    border-bottom: 1px solid var(--surface2);
+    flex-shrink: 0;
+  }
+  .bracket-header h2 { font-size: 1.4rem; font-weight: 700; }
+  .bracket-header-actions {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .btn-reset, .btn-edit-roster {
+    background: var(--surface2);
+    color: var(--text);
+    font-size: .85rem;
+    padding: .5rem 1.1rem;
+  }
+  .btn-reset:hover, .btn-edit-roster:hover { background: #1a4a80; }
+  .btn-edit-roster { border: 1px solid var(--surface2); }
+
+  /* ── EDIT ROSTER MODAL ── */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,.65);
+    z-index: 150;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+  }
+  .modal-overlay.show { display: flex; }
+  .modal-card {
+    background: var(--surface);
+    border: 2px solid var(--surface2);
+    border-radius: var(--radius);
+    padding: 1.5rem;
+    width: 100%;
+    max-width: 420px;
+    max-height: 85vh;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 20px 60px rgba(0,0,0,.4);
+  }
+  .modal-card h3 {
+    font-size: 1.15rem;
+    margin-bottom: .5rem;
+  }
+  .modal-card .modal-hint {
+    color: var(--text-dim);
+    font-size: .85rem;
+    margin-bottom: 1rem;
+    line-height: 1.4;
+  }
+  .modal-egg-list {
+    list-style: none;
+    overflow-y: auto;
+    flex: 1;
+    min-height: 120px;
+    max-height: 280px;
+    margin-bottom: 1rem;
+  }
+  .modal-egg-list li {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    margin-bottom: .4rem;
+  }
+  .modal-egg-list li input.egg-edit-input {
+    flex: 1;
+    padding: .5rem .75rem;
+    border: 2px solid var(--surface2);
+    border-radius: var(--radius);
+    background: var(--bg);
+    color: var(--text);
+    font-size: .95rem;
+  }
+  .modal-egg-list li input.egg-edit-input:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+  .modal-egg-list li .modal-remove-btn {
+    background: none;
+    border: none;
+    color: var(--text-dim);
+    font-size: 1.2rem;
+    cursor: pointer;
+    padding: .25rem;
+  }
+  .modal-egg-list li .modal-remove-btn:hover { color: var(--accent); }
+  .modal-add-row {
+    display: flex;
+    gap: .5rem;
+    margin-bottom: 1rem;
+  }
+  .modal-add-row input { flex: 1; }
+  .modal-actions {
+    display: flex;
+    gap: .5rem;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+  }
+  .btn-modal-cancel {
+    background: var(--surface2);
+    color: var(--text);
+  }
+  .btn-modal-save {
+    background: var(--accent);
+    color: #fff;
+  }
+
+  .slot .undo-hint {
+    font-size: .65rem;
+    color: var(--text-dim);
+    font-weight: 400;
+    margin-left: .25rem;
+  }
+
+  .bracket-container {
+    flex: 1;
+    overflow: auto;
+    padding: 2rem;
+    display: flex;
+    align-items: stretch;
+  }
+
+  .bracket {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    margin: auto;
+  }
+
+  .round {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0;
+    position: relative;
+  }
+
+  .round-label {
+    text-align: center;
+    font-size: .75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--text-dim);
+    margin-bottom: .75rem;
+    position: absolute;
+    top: -28px;
+    left: 0;
+    right: 0;
+  }
+
+  .matchup {
+    display: flex;
+    flex-direction: column;
+    margin: 8px 0;
+    position: relative;
+  }
+
+  .slot {
+    width: 170px;
+    padding: .55rem .8rem;
+    background: var(--surface);
+    border: 2px solid var(--surface2);
+    font-size: .9rem;
+    font-weight: 500;
+    cursor: default;
+    transition: all .2s;
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    user-select: none;
+  }
+  .slot:first-child { border-radius: var(--radius) var(--radius) 0 0; }
+  .slot:last-child { border-radius: 0 0 var(--radius) var(--radius); border-top: 1px solid var(--surface2); }
+
+  .slot .seed { color: var(--text-dim); font-size: .75rem; min-width: 14px; }
+  .slot .name { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .slot.clickable { cursor: pointer; }
+  .slot.clickable:hover {
+    background: var(--surface2);
+    border-color: var(--accent);
+    z-index: 1;
+  }
+
+  .slot.winner {
+    background: rgba(0, 200, 83, .12);
+    border-color: var(--win);
+    color: var(--win);
+    font-weight: 700;
+  }
+  .slot.loser {
+    opacity: .4;
+    text-decoration: line-through;
+  }
+
+  .slot.empty {
+    opacity: .25;
+    font-style: italic;
+  }
+
+  .slot.bye {
+    opacity: .3;
+    border-style: dashed;
+  }
+
+  .connector {
+    width: 32px;
+    flex-shrink: 0;
+  }
+
+  /* ── CHAMPION OVERLAY ── */
+  .champion-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,.75);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+    animation: fadeIn .3s ease;
+  }
+  .champion-overlay.show { display: flex; }
+
+  .champion-card {
+    background: var(--surface);
+    border: 3px solid var(--gold);
+    border-radius: 20px;
+    padding: 3rem 4rem;
+    text-align: center;
+    box-shadow: 0 0 60px var(--gold-glow);
+    animation: popIn .5s cubic-bezier(.34,1.56,.64,1);
+  }
+  @keyframes popIn { from { opacity: 0; transform: scale(.7); } to { opacity: 1; transform: scale(1); } }
+
+  .champion-card .trophy { font-size: 4rem; margin-bottom: .5rem; }
+  .champion-card h2 { font-size: 1.1rem; color: var(--gold); text-transform: uppercase; letter-spacing: 3px; margin-bottom: .5rem; }
+  .champion-card .champ-name { font-size: 2.4rem; font-weight: 800; margin-bottom: 1.5rem; }
+  .champion-card .champion-actions {
+    display: flex;
+    flex-direction: column;
+    gap: .65rem;
+    align-items: center;
+  }
+  .champion-card .btn-new {
+    background: var(--gold);
+    color: #1a1a2e;
+    font-size: 1rem;
+    padding: .75rem 2rem;
+  }
+  .champion-card .btn-undo-champ {
+    background: transparent;
+    color: var(--text-dim);
+    font-size: .9rem;
+    padding: .4rem 1rem;
+    border: 1px solid var(--surface2);
+  }
+  .champion-card .btn-undo-champ:hover {
+    color: var(--text);
+    border-color: var(--accent);
+  }
+
+  /* ── SVG LINES ── */
+  .bracket-svg {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  .bracket-svg line {
+    stroke: var(--surface2);
+    stroke-width: 2;
+  }
+
+  /* ── CONFETTI ── */
+  .confetti-piece {
+    position: fixed;
+    width: 10px;
+    height: 10px;
+    z-index: 200;
+    pointer-events: none;
+    animation: confettiFall 2.5s ease-out forwards;
+  }
+  @keyframes confettiFall {
+    0% { opacity: 1; transform: translateY(0) rotate(0deg); }
+    100% { opacity: 0; transform: translateY(100vh) rotate(720deg); }
+  }
+</style>
+</head>
+<body>
+
+<!-- SETUP -->
+<div class="setup" id="setup">
+  <div class="logo">🥚⚔️🥚</div>
+  <h1>EGG WARS</h1>
+  <p class="subtitle">Add your eggs, then let the battle begin. Odd numbers get a bye in round 1.</p>
+
+  <div class="add-row">
+    <input type="text" id="eggInput" placeholder="Enter egg name…" maxlength="30" autocomplete="off">
+    <button class="btn btn-add" id="addBtn">Add</button>
+  </div>
+
+  <ul class="egg-list" id="eggList"></ul>
+  <p class="egg-count" id="eggCount"></p>
+
+  <button class="btn btn-start" id="startBtn" disabled>Start Tournament</button>
+</div>
+
+<!-- BRACKET -->
+<div class="bracket-screen" id="bracketScreen">
+  <div class="bracket-header">
+    <h2>🥚 Egg Wars Tournament</h2>
+    <div class="bracket-header-actions">
+      <button type="button" class="btn btn-edit-roster" id="editRosterBtn">Edit roster</button>
+      <button type="button" class="btn btn-reset" id="resetBtn">← New Tournament</button>
+    </div>
+  </div>
+  <div class="bracket-container" id="bracketContainer"></div>
+</div>
+
+<!-- EDIT ROSTER MODAL -->
+<div class="modal-overlay" id="editRosterModal" aria-hidden="true">
+  <div class="modal-card" role="dialog" aria-labelledby="editRosterTitle">
+    <h3 id="editRosterTitle">Edit roster</h3>
+    <p class="modal-hint">Add, remove, or rename eggs. Saving rebuilds the bracket with a new random draw. With an odd number of players, some get a bye in round 1.</p>
+    <div class="add-row modal-add-row">
+      <input type="text" id="modalEggInput" placeholder="Add egg…" maxlength="30" autocomplete="off">
+      <button type="button" class="btn btn-add" id="modalAddBtn">Add</button>
+    </div>
+    <ul class="modal-egg-list" id="modalEggList"></ul>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-modal-cancel" id="modalCancelBtn">Cancel</button>
+      <button type="button" class="btn btn-modal-save" id="modalSaveBtn">Save &amp; rebuild bracket</button>
+    </div>
+  </div>
+</div>
+
+<!-- CHAMPION -->
+<div class="champion-overlay" id="championOverlay">
+  <div class="champion-card">
+    <div class="trophy">🏆</div>
+    <h2>Champion</h2>
+    <p class="champ-name" id="champName"></p>
+    <div class="champion-actions">
+      <button type="button" class="btn btn-new" id="newGameBtn">New Tournament</button>
+      <button type="button" class="btn btn-undo-champ" id="undoChampBtn">Wrong winner — go back</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+let eggs = [];
+let bracket = [];     // bracket[round][matchIndex] = { slots: [name|null, name|null], winner: null }
+let totalRounds = 0;
+let championScheduleToken = 0;
+
+// ── SETUP ──
+
+function renderEggList() {
+  const list = $('eggList');
+  list.innerHTML = eggs.map((name, i) => `
+    <li>
+      <span class="egg-icon">🥚</span>
+      <span class="egg-name">${esc(name)}</span>
+      <button class="remove-btn" data-i="${i}">&times;</button>
+    </li>
+  `).join('');
+  $('eggCount').textContent = eggs.length ? `${eggs.length} egg${eggs.length > 1 ? 's' : ''} ready` : '';
+  $('startBtn').disabled = eggs.length < 2;
+}
+
+function addEgg() {
+  const input = $('eggInput');
+  const name = input.value.trim();
+  if (!name) return;
+  if (eggs.length >= 64) return;
+  eggs.push(name);
+  input.value = '';
+  input.focus();
+  renderEggList();
+}
+
+$('addBtn').addEventListener('click', addEgg);
+$('eggInput').addEventListener('keydown', e => { if (e.key === 'Enter') addEgg(); });
+$('eggList').addEventListener('click', e => {
+  if (e.target.classList.contains('remove-btn')) {
+    eggs.splice(+e.target.dataset.i, 1);
+    renderEggList();
+  }
+});
+
+$('startBtn').addEventListener('click', startTournament);
+$('resetBtn').addEventListener('click', resetToSetup);
+$('newGameBtn').addEventListener('click', resetToSetup);
+$('undoChampBtn').addEventListener('click', () => {
+  if (totalRounds < 1) return;
+  $('championOverlay').classList.remove('show');
+  championScheduleToken++;
+  undoMatchWinner(totalRounds - 1, 0);
+});
+
+$('editRosterBtn').addEventListener('click', openEditRosterModal);
+$('modalCancelBtn').addEventListener('click', closeEditRosterModal);
+$('modalSaveBtn').addEventListener('click', saveRosterFromModal);
+$('modalAddBtn').addEventListener('click', modalAddEgg);
+$('modalEggInput').addEventListener('keydown', e => { if (e.key === 'Enter') modalAddEgg(); });
+$('editRosterModal').addEventListener('click', e => { if (e.target.id === 'editRosterModal') closeEditRosterModal(); });
+
+// ── BRACKET LOGIC ──
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function nextPow2(n) {
+  let p = 1;
+  while (p < n) p *= 2;
+  return p;
+}
+
+function buildBracketFromEggList(list) {
+  const n = list.length;
+  if (n < 2) return;
+
+  const size = nextPow2(n);
+  totalRounds = Math.log2(size);
+
+  const shuffled = shuffle(list);
+
+  const firstRound = [];
+  const slotted = [...shuffled];
+  while (slotted.length < size) slotted.push(null);
+
+  for (let i = 0; i < size; i += 2) {
+    firstRound.push({ slots: [slotted[i], slotted[i + 1]], winner: null });
+  }
+
+  bracket = [firstRound];
+
+  for (let r = 1; r < totalRounds; r++) {
+    const prev = bracket[r - 1];
+    const round = [];
+    for (let i = 0; i < prev.length; i += 2) {
+      round.push({ slots: [null, null], winner: null });
+    }
+    bracket.push(round);
+  }
+
+  advanceByeMatchesInRound0();
+}
+
+function startTournament() {
+  buildBracketFromEggList(eggs);
+
+  $('setup').style.display = 'none';
+  $('bracketScreen').style.display = 'flex';
+  renderBracket();
+}
+
+function advanceByeMatchesInRound0() {
+  if (!bracket[0]) return;
+  for (let mi = 0; mi < bracket[0].length; mi++) {
+    const match = bracket[0][mi];
+    if (match.winner !== null) continue;
+    if (match.slots[0] === null && match.slots[1] !== null) {
+      pickWinner(0, mi, 1, { silent: true });
+    } else if (match.slots[1] === null && match.slots[0] !== null) {
+      pickWinner(0, mi, 0, { silent: true });
+    }
+  }
+}
+
+function isByeMatch(match) {
+  return match.slots[0] === null || match.slots[1] === null;
+}
+
+function clearMatchResult(round, matchIdx) {
+  const match = bracket[round][matchIdx];
+  if (match.winner === null) return;
+
+  if (round + 1 < totalRounds) {
+    const nextMatchIdx = Math.floor(matchIdx / 2);
+    const nextSlotIdx = matchIdx % 2;
+    const downstream = bracket[round + 1][nextMatchIdx];
+    if (downstream.winner !== null) {
+      clearMatchResult(round + 1, nextMatchIdx);
+    }
+    downstream.slots[nextSlotIdx] = null;
+  } else {
+    $('championOverlay').classList.remove('show');
+    championScheduleToken++;
+  }
+
+  match.winner = null;
+}
+
+function undoMatchWinner(round, matchIdx) {
+  clearMatchResult(round, matchIdx);
+  advanceByeMatchesInRound0();
+  renderBracket();
+}
+
+function pickWinner(round, matchIdx, slotIdx, opts = {}) {
+  const silent = !!opts.silent;
+  const match = bracket[round][matchIdx];
+  if (match.winner !== null) return;
+  if (match.slots[slotIdx] === null) return;
+
+  match.winner = slotIdx;
+
+  if (round + 1 < totalRounds) {
+    const nextMatchIdx = Math.floor(matchIdx / 2);
+    const nextSlotIdx = matchIdx % 2;
+    bracket[round + 1][nextMatchIdx].slots[nextSlotIdx] = match.slots[slotIdx];
+  }
+
+  if (round === totalRounds - 1 && !silent) {
+    const token = ++championScheduleToken;
+    const name = match.slots[slotIdx];
+    setTimeout(() => {
+      if (token === championScheduleToken && bracket[totalRounds - 1][0].winner === slotIdx) {
+        showChampion(name);
+      }
+    }, 400);
+  }
+
+  if (!silent) renderBracket();
+}
+
+function hasPlayedMatches() {
+  for (let r = 0; r < bracket.length; r++) {
+    for (const m of bracket[r]) {
+      if (m.winner === null) continue;
+      if (m.slots[0] !== null && m.slots[1] !== null) return true;
+    }
+  }
+  return false;
+}
+
+let draftEggs = [];
+
+function openEditRosterModal() {
+  draftEggs = [...eggs];
+  renderModalEggList();
+  $('modalEggInput').value = '';
+  $('editRosterModal').classList.add('show');
+  $('editRosterModal').setAttribute('aria-hidden', 'false');
+  $('modalEggInput').focus();
+}
+
+function closeEditRosterModal() {
+  $('editRosterModal').classList.remove('show');
+  $('editRosterModal').setAttribute('aria-hidden', 'true');
+}
+
+function renderModalEggList() {
+  const list = $('modalEggList');
+  list.innerHTML = draftEggs.map((name, i) => `
+    <li>
+      <span class="egg-icon">🥚</span>
+      <input type="text" class="egg-edit-input" data-i="${i}" value="${escAttr(name)}" maxlength="30" aria-label="Egg name ${i + 1}">
+      <button type="button" class="modal-remove-btn" data-i="${i}" aria-label="Remove">&times;</button>
+    </li>
+  `).join('');
+}
+
+function escAttr(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;');
+}
+
+function syncDraftFromModalInputs() {
+  const inputs = $('modalEggList').querySelectorAll('.egg-edit-input');
+  inputs.forEach((input, i) => {
+    const v = input.value.trim();
+    if (draftEggs[i] !== undefined) draftEggs[i] = v || draftEggs[i];
+  });
+}
+
+$('modalEggList').addEventListener('click', e => {
+  if (e.target.classList.contains('modal-remove-btn')) {
+    syncDraftFromModalInputs();
+    draftEggs.splice(+e.target.dataset.i, 1);
+    renderModalEggList();
+  }
+});
+
+function modalAddEgg() {
+  syncDraftFromModalInputs();
+  const input = $('modalEggInput');
+  const name = input.value.trim();
+  if (!name) return;
+  if (draftEggs.length >= 64) return;
+  draftEggs.push(name);
+  input.value = '';
+  renderModalEggList();
+  input.focus();
+}
+
+function saveRosterFromModal() {
+  syncDraftFromModalInputs();
+  draftEggs = draftEggs.map(s => s.trim()).filter(Boolean);
+  if (draftEggs.length < 2) {
+    alert('You need at least two eggs to run a tournament.');
+    return;
+  }
+  if (hasPlayedMatches()) {
+    if (!confirm('Some matches already have a winner. Saving the roster will shuffle everyone into a fresh bracket. Continue?')) {
+      return;
+    }
+  }
+  eggs = [...draftEggs];
+  championScheduleToken++;
+  $('championOverlay').classList.remove('show');
+  buildBracketFromEggList(eggs);
+  closeEditRosterModal();
+  renderBracket();
+}
+
+// ── RENDERING ──
+
+function roundName(r) {
+  const left = totalRounds - r;
+  if (left === 1) return 'Final';
+  if (left === 2) return 'Semifinal';
+  if (left === 3) return 'Quarterfinal';
+  return `Round ${r + 1}`;
+}
+
+function renderBracket() {
+  const container = $('bracketContainer');
+  container.innerHTML = '';
+
+  const bracketEl = document.createElement('div');
+  bracketEl.className = 'bracket';
+
+  for (let r = 0; r < totalRounds; r++) {
+    if (r > 0) {
+      const conn = document.createElement('div');
+      conn.className = 'connector';
+      bracketEl.appendChild(conn);
+    }
+
+    const roundEl = document.createElement('div');
+    roundEl.className = 'round';
+    roundEl.style.position = 'relative';
+
+    const label = document.createElement('div');
+    label.className = 'round-label';
+    label.textContent = roundName(r);
+    roundEl.appendChild(label);
+
+    const spacer = Math.pow(2, r);
+
+    bracket[r].forEach((match, mi) => {
+      const matchEl = document.createElement('div');
+      matchEl.className = 'matchup';
+      matchEl.style.margin = `${(spacer - 1) * 20 + 8}px 0`;
+
+      match.slots.forEach((name, si) => {
+        const slot = document.createElement('div');
+        slot.className = 'slot';
+
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'name';
+
+        if (name === null) {
+          slot.classList.add('empty');
+          const byeHere = r === 0 && isByeMatch(match);
+          nameSpan.textContent = byeHere ? 'BYE' : '—';
+          if (byeHere) slot.classList.add('bye');
+        } else {
+          nameSpan.textContent = name;
+
+          if (match.winner === null) {
+            const otherSlot = match.slots[1 - si];
+            if (otherSlot !== null) {
+              slot.classList.add('clickable');
+              slot.title = 'Choose winner';
+              slot.addEventListener('click', () => pickWinner(r, mi, si));
+            }
+          } else if (match.winner === si) {
+            slot.classList.add('winner');
+            slot.classList.add('clickable');
+            slot.title = 'Undo — pick again';
+            slot.addEventListener('click', () => undoMatchWinner(r, mi));
+          } else {
+            slot.classList.add('loser');
+          }
+        }
+
+        slot.appendChild(nameSpan);
+        if (match.winner === si && name !== null) {
+          const hint = document.createElement('span');
+          hint.className = 'undo-hint';
+          hint.textContent = '(undo)';
+          slot.appendChild(hint);
+        }
+        matchEl.appendChild(slot);
+      });
+
+      roundEl.appendChild(matchEl);
+    });
+
+    bracketEl.appendChild(roundEl);
+  }
+
+  // Champion slot
+  const conn = document.createElement('div');
+  conn.className = 'connector';
+  bracketEl.appendChild(conn);
+
+  const champRound = document.createElement('div');
+  champRound.className = 'round';
+  champRound.style.position = 'relative';
+
+  const champLabel = document.createElement('div');
+  champLabel.className = 'round-label';
+  champLabel.textContent = 'Champion';
+  champRound.appendChild(champLabel);
+
+  const finalMatch = bracket[totalRounds - 1][0];
+  const champSlot = document.createElement('div');
+  champSlot.className = 'slot';
+  champSlot.style.borderRadius = 'var(--radius)';
+  champSlot.style.border = finalMatch.winner !== null ? '2px solid var(--gold)' : '2px solid var(--surface2)';
+  champSlot.style.background = finalMatch.winner !== null ? 'rgba(255,215,0,.1)' : 'var(--surface)';
+
+  const spacerChamp = Math.pow(2, totalRounds - 1);
+  const champMatchEl = document.createElement('div');
+  champMatchEl.className = 'matchup';
+  champMatchEl.style.margin = `${(spacerChamp - 1) * 20 + 8}px 0`;
+
+  const champName = document.createElement('span');
+  champName.className = 'name';
+  if (finalMatch.winner !== null) {
+    champName.textContent = '🏆 ' + finalMatch.slots[finalMatch.winner];
+    champSlot.style.color = 'var(--gold)';
+    champSlot.style.fontWeight = '700';
+    champSlot.classList.add('clickable');
+    champSlot.title = 'Undo final — pick again';
+    champSlot.addEventListener('click', () => undoMatchWinner(totalRounds - 1, 0));
+    const hint = document.createElement('span');
+    hint.className = 'undo-hint';
+    hint.textContent = '(undo)';
+    champSlot.appendChild(champName);
+    champSlot.appendChild(hint);
+  } else {
+    champName.textContent = '???';
+    champSlot.classList.add('empty');
+    champSlot.appendChild(champName);
+  }
+  champMatchEl.appendChild(champSlot);
+  champRound.appendChild(champMatchEl);
+  bracketEl.appendChild(champRound);
+
+  // Draw SVG connector lines
+  container.appendChild(bracketEl);
+  requestAnimationFrame(() => drawConnectors(bracketEl));
+}
+
+function drawConnectors(bracketEl) {
+  const rounds = bracketEl.querySelectorAll('.round');
+  const existing = bracketEl.querySelector('.bracket-svg');
+  if (existing) existing.remove();
+
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.classList.add('bracket-svg');
+  svg.style.position = 'absolute';
+  svg.style.top = '0';
+  svg.style.left = '0';
+
+  const rect = bracketEl.getBoundingClientRect();
+  svg.setAttribute('width', rect.width);
+  svg.setAttribute('height', rect.height);
+
+  bracketEl.style.position = 'relative';
+
+  for (let r = 0; r < rounds.length - 1; r++) {
+    const currentMatchups = rounds[r].querySelectorAll('.matchup');
+    const nextMatchups = rounds[r + 1].querySelectorAll('.matchup');
+
+    for (let m = 0; m < currentMatchups.length; m += 2) {
+      if (m + 1 >= currentMatchups.length) break;
+      const nextIdx = Math.floor(m / 2);
+      if (nextIdx >= nextMatchups.length) break;
+
+      const m1 = currentMatchups[m];
+      const m2 = currentMatchups[m + 1];
+      const target = nextMatchups[nextIdx];
+
+      const r1 = m1.getBoundingClientRect();
+      const r2 = m2.getBoundingClientRect();
+      const rt = target.getBoundingClientRect();
+      const br = bracketEl.getBoundingClientRect();
+
+      const x1 = r1.right - br.left;
+      const y1 = (r1.top + r1.bottom) / 2 - br.top;
+      const x1b = r2.right - br.left;
+      const y1b = (r2.top + r2.bottom) / 2 - br.top;
+      const x2 = rt.left - br.left;
+      const yT = (rt.top + rt.bottom) / 2 - br.top;
+      const midX = (x1 + x2) / 2;
+
+      [[x1, y1], [x1b, y1b]].forEach(([sx, sy]) => {
+        addLine(svg, sx, sy, midX, sy);
+        addLine(svg, midX, sy, midX, yT);
+      });
+      addLine(svg, midX, yT, x2, yT);
+    }
+  }
+
+  bracketEl.appendChild(svg);
+}
+
+function addLine(svg, x1, y1, x2, y2) {
+  const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+  line.setAttribute('x1', x1);
+  line.setAttribute('y1', y1);
+  line.setAttribute('x2', x2);
+  line.setAttribute('y2', y2);
+  svg.appendChild(line);
+}
+
+// ── CHAMPION ──
+
+function showChampion(name) {
+  $('champName').textContent = '🥚 ' + name;
+  $('championOverlay').classList.add('show');
+  launchConfetti();
+}
+
+function launchConfetti() {
+  const colors = ['#e94560', '#ffd700', '#00c853', '#2196f3', '#ff9800', '#e040fb'];
+  for (let i = 0; i < 80; i++) {
+    const piece = document.createElement('div');
+    piece.className = 'confetti-piece';
+    piece.style.left = Math.random() * 100 + 'vw';
+    piece.style.top = -10 + 'px';
+    piece.style.background = colors[Math.floor(Math.random() * colors.length)];
+    piece.style.borderRadius = Math.random() > .5 ? '50%' : '2px';
+    piece.style.width = (6 + Math.random() * 8) + 'px';
+    piece.style.height = (6 + Math.random() * 8) + 'px';
+    piece.style.animationDelay = (Math.random() * 1.5) + 's';
+    piece.style.animationDuration = (2 + Math.random() * 2) + 's';
+    document.body.appendChild(piece);
+    setTimeout(() => piece.remove(), 4500);
+  }
+}
+
+function resetToSetup() {
+  championScheduleToken++;
+  $('championOverlay').classList.remove('show');
+  $('bracketScreen').style.display = 'none';
+  $('setup').style.display = 'flex';
+  bracket = [];
+  totalRounds = 0;
+  renderEggList();
+}
+
+function esc(str) {
+  const d = document.createElement('div');
+  d.textContent = str;
+  return d.innerHTML;
+}
+</script>
+</body>
+</html>
